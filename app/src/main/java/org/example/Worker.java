@@ -2,7 +2,8 @@ package org.example;
 
 
 @Additional
-@NameGetter
+//@NameGetter
+@GetterForAll
 public class Worker {
     private final String name;
     private final int age;

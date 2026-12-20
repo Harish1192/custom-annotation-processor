@@ -20,11 +20,12 @@ import com.sun.tools.javac.code.TypeTag;
 import com.sun.tools.javac.processing.JavacProcessingEnvironment;
 import com.sun.tools.javac.tree.JCTree;
 import com.sun.tools.javac.tree.TreeMaker;
+import com.sun.tools.javac.tree.JCTree.JCVariableDecl;
 import com.sun.tools.javac.util.List;
 import com.sun.tools.javac.util.Names;
 import com.google.auto.service.AutoService;
 
-@SupportedAnnotationTypes({"org.example.Additional","org.example.NameGetter"})
+@SupportedAnnotationTypes({"org.example.Additional","org.example.GetterForAll"})
 @SupportedSourceVersion(SourceVersion.RELEASE_21)
 @AutoService(Processor.class)
 public class ASTAnnotationProcessor extends AbstractProcessor {
@@ -61,13 +62,41 @@ public class ASTAnnotationProcessor extends AbstractProcessor {
             classTree.defs=classTree.defs.append(sayHello);
         }
         //For getName()
-        for(Element element: roundEnv.getElementsAnnotatedWith(NameGetter.class)){
-            processingEnv.getMessager().printMessage(Diagnostic.Kind.NOTE,"Creating "+element.getSimpleName()+" getter for Name with AST processor");
+        // for(Element element: roundEnv.getElementsAnnotatedWith(NameGetter.class)){
+        //     processingEnv.getMessager().printMessage(Diagnostic.Kind.NOTE,"Creating "+element.getSimpleName()+" getter for Name with AST processor");
+        //     JCTree.JCClassDecl classTree= (JCTree.JCClassDecl) trees.getTree(element);
+        //     if(classTree==null) continue;
+        //     classTree.defs=classTree.defs.append(createGetNameMethod());
+        // }
+        for(Element element : roundEnv.getElementsAnnotatedWith(GetterForAll.class)){
             JCTree.JCClassDecl classTree= (JCTree.JCClassDecl) trees.getTree(element);
-            if(classTree==null) continue;
-            classTree.defs=classTree.defs.append(createGetNameMethod());
+            for(JCTree member: classTree.defs){
+                if(member instanceof JCTree.JCVariableDecl field){
+                    classTree.defs=classTree.defs.append(createGetterForAny(field));
+                }
+            }
         }
+
        return true;
+    }
+
+    private JCTree.JCMethodDecl createGetterForAny(JCTree.JCVariableDecl field){
+        String fieldName=field.name.toString();
+        String getterName = "get"+Character.toUpperCase(fieldName.charAt(0))+fieldName.substring(1);
+        JCTree.JCFieldAccess thisField=treeMaker.Select(
+            treeMaker.Ident(names.fromString("this")),names.fromString(fieldName)    
+        );
+        JCTree.JCReturn returnStatement=treeMaker.Return(thisField);
+        JCTree.JCBlock methodBody=treeMaker.Block(0,List.of(returnStatement));
+
+        return treeMaker.MethodDef(
+            treeMaker.Modifiers(Flags.PUBLIC),
+            names.fromString(getterName),
+            field.vartype,
+            List.nil(),List.nil(),List.nil(),
+            methodBody,null
+        );
+
     }
 
     private JCTree.JCMethodDecl createGetNameMethod(){

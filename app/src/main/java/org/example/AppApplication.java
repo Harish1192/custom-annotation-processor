@@ -5,5 +5,6 @@ public class AppApplication {
         Worker worker=new Worker("ABC", 20);
         worker.sayHelloFromAST();
         System.out.println(worker.getName());
+        System.out.println(worker.getAge());
     }
 }
